@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import IndexCandlestickChart from "./IndexCandlestickChart";
+import InvestorTrendChart from "./InvestorTrendChart";
 import ReactMarkdown from "react-markdown";
 
 const WEEKDAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -983,201 +984,6 @@ function InvestorTrendCard({ foreignSummary, foreignHistory, institutionSummary,
   );
 }
 
-function buildCombinedInvestorTrendGeometry(series, width = 520, height = 220) {
-  const normalizedSeries = (series || []).filter((item) => item?.history?.length);
-
-  if (!normalizedSeries.length) {
-    return null;
-  }
-
-  const padding = {
-    top: 16,
-    right: 16,
-    bottom: 28,
-    left: 56
-  };
-  const plotWidth = width - padding.left - padding.right;
-  const plotHeight = height - padding.top - padding.bottom;
-  const values = normalizedSeries.flatMap((item) =>
-    (item.history || []).map((point) => Number(point.netAmount || 0)).concat(0)
-  );
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const range = max - min || 1;
-  const chartSeries = normalizedSeries.map((item) => {
-    const points = (item.history || []).map((point, index, source) => {
-      const x = padding.left + (index / Math.max(source.length - 1, 1)) * plotWidth;
-      const y = padding.top + plotHeight - ((Number(point.netAmount || 0) - min) / range) * plotHeight;
-
-      return {
-        date: point.date,
-        x,
-        y
-      };
-    });
-
-    return {
-      key: item.key,
-      label: item.label,
-      lineClassName: item.lineClassName,
-      legendClassName: item.legendClassName,
-      points,
-      polyline: points.map((point) => `${point.x},${point.y}`).join(" ")
-    };
-  });
-  const zeroY = padding.top + plotHeight - ((0 - min) / range) * plotHeight;
-  const firstSeries = chartSeries[0];
-
-  return {
-    width,
-    height,
-    padding,
-    min,
-    max,
-    zeroY,
-    startDate: firstSeries?.points[0]?.date,
-    endDate: firstSeries?.points[firstSeries.points.length - 1]?.date,
-    series: chartSeries
-  };
-}
-
-function CombinedInvestorTrendCard({ foreignSummary, foreignHistory, institutionSummary, institutionHistory }) {
-  const series = useMemo(
-    () => [
-      {
-        key: "foreign",
-        label: "외국인",
-        history: foreignHistory || [],
-        lineClassName: "trendLine trendLine-foreign",
-        legendClassName: "trendLegendSwatch trendLegendSwatch-foreign"
-      },
-      {
-        key: "institution",
-        label: "기관",
-        history: institutionHistory || [],
-        lineClassName: "trendLine trendLine-institution",
-        legendClassName: "trendLegendSwatch trendLegendSwatch-institution"
-      }
-    ],
-    [foreignHistory, institutionHistory]
-  );
-  const geometry = useMemo(() => buildCombinedInvestorTrendGeometry(series), [series]);
-
-  return (
-    <article className="investorTrendCard">
-      <div className="panelHeader investorTrendHeader">
-        <div>
-          <p className="sectionEyebrow">추이</p>
-          <h2>외국인/기관 매매 추이</h2>
-        </div>
-        <div className="trendSummaryGrid">
-          <div className="trendSummaryCard">
-            <div className="trendSummaryTitle">
-              <i className="trendLegendSwatch trendLegendSwatch-foreign" />
-              <strong>외국인</strong>
-            </div>
-            <div className="trendStatGrid">
-              <div className="trendStat trendStat-buy">
-                <span>매수</span>
-                <strong>{formatAmount(foreignSummary?.grossBuyAmount)}</strong>
-              </div>
-              <div className="trendStat trendStat-sell">
-                <span>매도</span>
-                <strong>{formatAmount(foreignSummary?.grossSellAmount)}</strong>
-              </div>
-              <div className="trendStat trendStat-net">
-                <span>순매수</span>
-                <strong>{formatAmount(foreignSummary?.netAmount)}</strong>
-              </div>
-            </div>
-          </div>
-          <div className="trendSummaryCard">
-            <div className="trendSummaryTitle">
-              <i className="trendLegendSwatch trendLegendSwatch-institution" />
-              <strong>기관</strong>
-            </div>
-            <div className="trendStatGrid">
-              <div className="trendStat trendStat-buy">
-                <span>매수</span>
-                <strong>{formatAmount(institutionSummary?.grossBuyAmount)}</strong>
-              </div>
-              <div className="trendStat trendStat-sell">
-                <span>매도</span>
-                <strong>{formatAmount(institutionSummary?.grossSellAmount)}</strong>
-              </div>
-              <div className="trendStat trendStat-net">
-                <span>순매수</span>
-                <strong>{formatAmount(institutionSummary?.netAmount)}</strong>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      {geometry ? (
-        <div className="sparklineWrap investorTrendWrap">
-          <svg
-            viewBox={`0 0 ${geometry.width} ${geometry.height}`}
-            className="sparkline investorTrendChart"
-            preserveAspectRatio="none"
-            role="img"
-            aria-label="외국인 기관 순매수 추이"
-          >
-            <line
-              className="sparklineAxis"
-              x1={geometry.padding.left}
-              y1={geometry.padding.top}
-              x2={geometry.padding.left}
-              y2={geometry.height - geometry.padding.bottom}
-            />
-            <line
-              className="sparklineAxis"
-              x1={geometry.padding.left}
-              y1={geometry.height - geometry.padding.bottom}
-              x2={geometry.width - geometry.padding.right}
-              y2={geometry.height - geometry.padding.bottom}
-            />
-            <line
-              className="sparklineGrid"
-              x1={geometry.padding.left}
-              y1={geometry.zeroY}
-              x2={geometry.width - geometry.padding.right}
-              y2={geometry.zeroY}
-            />
-            <text className="sparklineLabel sparklineLabel-y" x={geometry.padding.left - 8} y={geometry.padding.top + 4}>
-              {formatAmount(geometry.max)}
-            </text>
-            <text className="sparklineLabel sparklineLabel-y" x={geometry.padding.left - 8} y={geometry.zeroY}>
-              0
-            </text>
-            <text className="sparklineLabel sparklineLabel-y" x={geometry.padding.left - 8} y={geometry.height - geometry.padding.bottom}>
-              {formatAmount(geometry.min)}
-            </text>
-            <text className="sparklineLabel sparklineLabel-x" x={geometry.padding.left} y={geometry.height - 8}>
-              {formatShortDateLabel(geometry.startDate)}
-            </text>
-            <text className="sparklineLabel sparklineLabel-x sparklineLabel-xEnd" x={geometry.width - geometry.padding.right} y={geometry.height - 8}>
-              {formatShortDateLabel(geometry.endDate)}
-            </text>
-            {geometry.series.map((item) => (
-              <polyline key={item.key} className={item.lineClassName} points={item.polyline} />
-            ))}
-          </svg>
-          <div className="trendLegend">
-            {geometry.series.map((item) => (
-              <span key={item.key}>
-                <i className={item.legendClassName} />
-                {item.label} 순매수
-              </span>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <div className="emptyState">선택한 날짜의 추이 데이터가 아직 없습니다.</div>
-      )}
-    </article>
-  );
-}
-
 function FlowColumn({ title, items, allItems, amountLabel, isMobile }) {
   const [showAll, setShowAll] = useState(false);
   const visibleItems = showAll ? allItems || items : items;
@@ -1323,11 +1129,38 @@ function InvestorPanel({
   const enabled = investorData?.enabled;
   const weekly = investorData?.weekly;
   const daily = investorData?.daily;
-  const trend = investorData?.trend;
-  const summary = investorData?.summary;
-  const requestedRange = investorData?.requestedRange;
-  const selectedStartDate = requestedRange?.startDate || investorStartDate;
-  const selectedEndDate = requestedRange?.endDate || investorEndDate;
+  const [marketFlows, setMarketFlows] = useState(null);
+  const [marketFlowError, setMarketFlowError] = useState("");
+  const [marketFlowLoading, setMarketFlowLoading] = useState(true);
+  useEffect(() => {
+    const controller = new AbortController();
+    setMarketFlowLoading(true);
+    setMarketFlowError("");
+    const params = new URLSearchParams();
+    if (investorStartDate && investorEndDate) {
+      params.set("startDate", investorStartDate);
+      params.set("endDate", investorEndDate);
+    }
+    fetch(`/api/investor-flows/markets?${params}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("시장별 매매동향을 불러오지 못했습니다.");
+        return response.json();
+      })
+      .then((data) => { if (!controller.signal.aborted) setMarketFlows(data); })
+      .catch((error) => { if (!controller.signal.aborted) setMarketFlowError(error.message); })
+      .finally(() => { if (!controller.signal.aborted) setMarketFlowLoading(false); });
+    return () => controller.abort();
+  }, [investorStartDate, investorEndDate]);
+  const selectPeriod = (days) => {
+    const end = marketFlows?.requestedRange?.endDate || new Date().toISOString().slice(0, 10);
+    const start = new Date(`${end}T00:00:00Z`);
+    start.setUTCDate(start.getUTCDate() - days + 1);
+    onInvestorStartDateChange({ target: { value: start.toISOString().slice(0, 10) } });
+    onInvestorEndDateChange({ target: { value: end } });
+  };
+  const requestedRange = marketFlows?.requestedRange;
+  const selectedStartDate = investorStartDate || requestedRange?.startDate;
+  const selectedEndDate = investorEndDate || requestedRange?.endDate;
   const selectedRangeLabel =
     selectedStartDate && selectedEndDate
       ? `${selectedStartDate} ~ ${selectedEndDate}`
@@ -1349,16 +1182,19 @@ function InvestorPanel({
           최근 기준으로 보기
         </button>
       </DateSelection>
-      {!enabled ? <p className="screenError" role="status">토스증권 API에서 투자자별 매매동향을 조회하지 못했습니다.</p> : null}
-
-      <section className="flowGrid investorFlowGrid trendGrid">
-        <CombinedInvestorTrendCard
-          foreignSummary={summary?.foreign}
-          foreignHistory={trend?.foreign || []}
-          institutionSummary={summary?.institution}
-          institutionHistory={trend?.institution || []}
-        />
-      </section>
+      <div className="indexChartControls marketFlowPeriods" role="group" aria-label="누적 순매수 조회 기간">
+        {[[30, "1개월"], [90, "3개월"], [180, "6개월"], [366, "1년"], [1096, "3년"]].map(([days, label]) =>
+          <button type="button" key={days} aria-pressed={Boolean(selectedStartDate && selectedEndDate && (Date.parse(selectedEndDate) - Date.parse(selectedStartDate)) / 86400000 + 1 === days)} onClick={() => selectPeriod(days)}>{label}</button>)}
+      </div>
+      <p className="indexCandleHint">시장 전체 매매대금 기준 · 선택 기간 시작일부터 누적</p>
+      {marketFlowError ? <p className="screenError" role="alert">{marketFlowError}</p> : null}
+      {marketFlowLoading ? <div className="emptyState" role="status">시장별 매매동향을 불러오는 중입니다.</div> : null}
+      {!marketFlowLoading && !marketFlowError ? <section className="flowGrid investorFlowGrid trendGrid">
+        {(marketFlows?.markets || []).map((market) => <InvestorTrendChart key={market.market} market={market} />)}
+      </section> : null}
+      <div className="panelHeader"><div><p className="sectionEyebrow">종목별 순위</p><h2>코스피 외국인·기관 매매 종목</h2>
+        <p className="indexCandleHint">수집 종목의 수량 × 가격 추정 금액 · 1년 초과 기간 선택 시 종료일 기준 최근 순위</p></div></div>
+      {investorData && !enabled ? <p className="screenError" role="status">종목별 순위 수집이 비활성화되어 있습니다.</p> : null}
 
       <section className="flowGrid investorFlowGrid">
         <div className="panel">
@@ -1864,8 +1700,12 @@ export default function App() {
         const params = new URLSearchParams();
 
         if (investorStartDate && investorEndDate) {
-          params.set("startDate", investorStartDate);
-          params.set("endDate", investorEndDate);
+          if ((Date.parse(investorEndDate) - Date.parse(investorStartDate)) / 86400000 > 365) {
+            params.set("date", investorEndDate);
+          } else {
+            params.set("startDate", investorStartDate);
+            params.set("endDate", investorEndDate);
+          }
         }
 
         const queryString = params.toString();

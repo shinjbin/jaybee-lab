@@ -208,6 +208,7 @@ module.exports = {
   tossBaseUrl: normalizeBaseUrl(process.env.TOSS_BASE_URL, "https://openapi.tossinvest.com"),
   tossRequestIntervalMs: parsePositiveInteger(process.env.TOSS_REQUEST_INTERVAL_MS, 500),
   tossMarketFlowEnabled: parseBoolean(process.env.TOSS_MARKET_FLOW_ENABLED, true),
+  tossMarketFlowHistoryDays: Math.min(3653, parsePositiveInteger(process.env.TOSS_MARKET_FLOW_HISTORY_DAYS, 1096)),
   tossFlowTopCount: parsePositiveInteger(process.env.TOSS_FLOW_TOP_COUNT, 10),
   tossFlowUniverseTopCount: parsePositiveInteger(
     process.env.TOSS_FLOW_UNIVERSE_TOP_COUNT,

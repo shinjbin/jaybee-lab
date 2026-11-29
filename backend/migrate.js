@@ -45,7 +45,10 @@ async function migrate(env = process.env) {
     await client.query(`REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ${role}`);
     await client.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON
       news_articles, collector_runs, investor_flow_snapshots, investor_flow_universe,
-      ai_market_analysis, brokerage_reports, brokerage_api_tokens, market_index_snapshots TO ${role}`);
+      ai_market_analysis, brokerage_reports, brokerage_api_tokens, market_index_snapshots, market_investor_flow_daily TO ${role}`);
+    await client.query("DROP POLICY IF EXISTS backend_access ON market_investor_flow_daily");
+    await client.query(`CREATE POLICY backend_access ON market_investor_flow_daily
+      TO ${role} USING (true) WITH CHECK (true)`);
     await client.query(`GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO ${role}`);
     await client.query("COMMIT");
   } catch (error) {

@@ -1,3 +1,4 @@
+const { getMarketInvestorFlows } = require("./marketInvestorFlowService");
 const express = require("express");
 
 const config = require("./config");
@@ -150,6 +151,12 @@ function createApp() {
     } catch (error) {
       next(error);
     }
+  });
+
+  app.get("/investor-flows/markets", async (req, res, next) => {
+    try {
+      res.json(await getMarketInvestorFlows({ startDate: req.query.startDate, endDate: req.query.endDate }));
+    } catch (error) { next(error); }
   });
 
   app.get("/investor-flows/kospi", async (req, res, next) => {

@@ -128,3 +128,30 @@ test("ten-year index backfill can paginate past the previous ten-page limit", as
   assert.ok(page > 10);
   assert.ok(candles.length >= 4000);
 });
+
+test("market investor trading uses market-wide daily endpoint and validates response", async () => {
+  const client = createTossClient({ config, tokenStore: async () => "token", fetch: async (url) => {
+    const parsed = new URL(url);
+    assert.equal(parsed.pathname, '/api/v1/market-indicators/KOSDAQ/investor-trading');
+    assert.equal(parsed.searchParams.get('interval'), '1d');
+    assert.equal(parsed.searchParams.get('count'), '100');
+    assert.equal(parsed.searchParams.get('until'), '2026-11-27');
+    return response({ result: { records: [], nextUntil: null } });
+  } });
+  assert.deepEqual(await client.fetchMarketInvestorTradingPage('KOSDAQ', { until: '2026-11-27' }), { records: [], nextUntil: null });
+  await assert.rejects(client.fetchMarketInvestorTradingPage('OTHER'), /Unsupported/);
+});
+
+test("Korean trading calendar requests the exact date and rejects stale results", async () => {
+  let stale = false;
+  const client = createTossClient({ config, tokenStore: async () => "token", fetch: async (url) => {
+    const parsed = new URL(url);
+    assert.equal(parsed.pathname, '/api/v1/market-calendar/KR');
+    assert.equal(parsed.searchParams.get('date'), '2026-11-27');
+    return response({ result: { today: { date: stale ? '2026-11-26' : '2026-11-27', integrated: null },
+      previousBusinessDay: { date: '2026-11-26' }, nextBusinessDay: { date: '2026-11-30' } } });
+  } });
+  assert.equal((await client.fetchKrMarketCalendar('2026-11-27')).today.integrated, null);
+  stale = true;
+  await assert.rejects(client.fetchKrMarketCalendar('2026-11-27'), /calendar response/);
+});

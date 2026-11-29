@@ -1,4 +1,4 @@
-module.exports = `
+module.exports = require("./marketInvestorFlowSchema") + `
   CREATE TABLE IF NOT EXISTS market_index_snapshots (
     symbol TEXT PRIMARY KEY,
     payload JSONB NOT NULL,

@@ -73,6 +73,23 @@ function createTossClient(options = {}) {
     return result.records;
   }
 
+  async function fetchKrMarketCalendar(date) {
+    const result = await fetchTossJson("/api/v1/market-calendar/KR", { date });
+    if (!result?.today || result.today.date !== date || !result.previousBusinessDay || !result.nextBusinessDay) {
+      throw new Error("Invalid Toss Korean market calendar response.");
+    }
+    return result;
+  }
+
+  async function fetchMarketInvestorTradingPage(market, { until, count = 100 } = {}) {
+    if (!["KOSPI", "KOSDAQ"].includes(market)) throw new Error("Unsupported investor trading market.");
+    const result = await fetchTossJson(`/api/v1/market-indicators/${market}/investor-trading`, {
+      interval: "1d", count, until
+    });
+    if (!Array.isArray(result?.records)) throw new Error("Invalid Toss market investor trading response.");
+    return result;
+  }
+
   async function fetchStockClosingPrice(stockCode, date) {
     const result = await fetchTossJson("/api/v1/candles", {
       symbol: stockCode, interval: "1d", count: 1, adjusted: false, before: `${date}T23:59:59+09:00`
@@ -107,7 +124,7 @@ function createTossClient(options = {}) {
   }
 
   return { getAccessToken, fetchCurrentPrice, fetchInvestorTradeByStockDaily,
-    fetchStockClosingPrice, fetchIndexPrice, fetchIndexDailyChartPrice };
+    fetchStockClosingPrice, fetchIndexPrice, fetchIndexDailyChartPrice, fetchMarketInvestorTradingPage, fetchKrMarketCalendar };
 }
 
 module.exports = { createTossClient, ...createTossClient() };
