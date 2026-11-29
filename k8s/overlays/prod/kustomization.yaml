@@ -9,13 +9,13 @@ resources:
 images:
 - name: jaybee-lab/backend
   newName: ghcr.io/shinjbin/jaybee-lab-backend
-  newTag: sha-7bc666638342ce8b12847487ea679d780863949f
+  newTag: sha-a1b943215a045388ea6d9c546230baf52f84a764
 - name: jaybee-lab/bitcoin-trader
   newName: ghcr.io/shinjbin/jaybee-lab-bitcoin-trader
-  newTag: sha-7bc666638342ce8b12847487ea679d780863949f
+  newTag: sha-a1b943215a045388ea6d9c546230baf52f84a764
 - name: jaybee-lab/frontend
   newName: ghcr.io/shinjbin/jaybee-lab-frontend
-  newTag: sha-7bc666638342ce8b12847487ea679d780863949f
+  newTag: sha-a1b943215a045388ea6d9c546230baf52f84a764
 
 patches:
 - path: backend-supabase-tls-patch.yaml
