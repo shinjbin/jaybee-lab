@@ -1272,33 +1272,48 @@ function BrokerageReportsPanel({
         </div>
 
         {items.length > 0 ? (
-          <div className="reportCardsGrid">
-            {items.map((item) => (
-              <article key={item.id} className="reportCard">
-                <div className="reportCardTop">
-                  <div className="reportTitleBlock">
-                    <span className="reportBroker">{item.brokerage || "-"}</span>
-                    <h3>{item.title}</h3>
-                  </div>
-                  <span className="reportDate">{formatReportDate(item.reportDate)}</span>
-                </div>
-                <div className="reportMetaLine">
-                  <span>{item.stockName || "-"}{item.stockCode ? ` ${item.stockCode}` : ""}</span>
-                  <span>{item.rating || "투자의견 -"}</span>
-                  <span>목표 {item.targetPrice === null ? "-" : formatStockNumber(item.targetPrice)}</span>
-                  <span>현재 {item.currentPrice === null ? "-" : formatStockNumber(item.currentPrice)}</span>
-                </div>
-                {item.summary ? <p className="reportSummary" title={item.summary}>{item.summary}</p> : null}
-                <div className="reportFooterLine">
-                  <span>{item.analyst || "애널리스트 -"}</span>
-                  <span>{item.sector || "섹터 -"}</span>
-                  {item.reportUrl ? (
-                    <a className="reportLink" href={item.reportUrl} target="_blank" rel="noreferrer">원문</a>
-                  ) : null}
-                </div>
-              </article>
-            ))}
-          </div>
+          <>
+            <p className="reportScrollHint" id="reportScrollHint">표가 잘리면 좌우로 스크롤해 전체 내용을 확인하세요.</p>
+            <div className="reportTableScroll" role="region" aria-label="증권사 리포트 목록" aria-describedby="reportScrollHint" tabIndex={0}>
+              <table className="reportTable">
+                <caption className="reportTableCaption">{formatReportDate(reportDate)} 증권사 리포트 · {items.length}건</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">종목</th>
+                    <th scope="col" className="reportPriceCell">목표가 (원)</th>
+                    <th scope="col">투자의견</th>
+                    <th scope="col">리포트</th>
+                    <th scope="col">증권사</th>
+                    <th scope="col">애널리스트</th>
+                    <th scope="col">발행일</th>
+                    <th scope="col">원문</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((item) => (
+                    <tr key={item.id}>
+                      <th scope="row" className="reportStockCell">
+                        <span>{item.stockName || item.sector || "종목 미지정"}</span>
+                        {item.stockCode ? <small>{item.stockCode}</small> : null}
+                      </th>
+                      <td className="reportPriceCell">{item.targetPrice == null ? "-" : formatStockNumber(item.targetPrice)}</td>
+                      <td>{item.rating || "-"}</td>
+                      <td className="reportContentCell">
+                        <strong>{item.title}</strong>
+                        {item.summary ? <p className="reportSummary" title={item.summary}>{item.summary}</p> : null}
+                      </td>
+                      <td className="reportBroker">{item.brokerage || "-"}</td>
+                      <td>{item.analyst || "-"}</td>
+                      <td>{formatReportDate(item.reportDate)}</td>
+                      <td>{item.reportUrl ? (
+                        <a className="reportLink" href={item.reportUrl} target="_blank" rel="noreferrer" aria-label={`${item.title} 원문 (새 창)`}>원문 ↗</a>
+                      ) : "-"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         ) : (
           <div className="emptyState">선택한 날짜의 증권사 리포트가 없습니다.</div>
         )}
