@@ -624,7 +624,7 @@ function IndexDetailCard({ item, onClose, id = "index-detail-card" }) {
   );
 }
 
-function MarketSnapshotSection({ title, items, view = "cards", onViewChange }) {
+function MarketSnapshotSection({ title, items, loading = false, view = "cards" }) {
   const [selectedSymbol, setSelectedSymbol] = useState(null);
   const detailId = useId();
   const selectedItem = items.find((item) => item.symbol === selectedSymbol);
@@ -632,10 +632,6 @@ function MarketSnapshotSection({ title, items, view = "cards", onViewChange }) {
     <section className="panel">
       <div className="panelHeader">
         <h2>{title}</h2>
-        {onViewChange ? <div className="indexChartControls" role="group" aria-label={`${title} 보기 방식`}>
-          <button type="button" aria-pressed={view === "cards"} onClick={() => onViewChange("cards")}>간단 카드</button>
-          <button type="button" aria-pressed={view === "charts"} onClick={() => onViewChange("charts")}>차트 보기</button>
-        </div> : null}
       </div>
       {view === "cards" ? <p className="indexSummaryHint">카드를 누르면 아래에 상세 차트가 펼쳐집니다.</p> : null}
       {items.length ? (
@@ -645,26 +641,19 @@ function MarketSnapshotSection({ title, items, view = "cards", onViewChange }) {
             detailId={detailId} expanded={selectedSymbol === item.symbol}
             onSelect={() => setSelectedSymbol((current) => current === item.symbol ? null : item.symbol)} />)}
         </div>
-      ) : <div className="emptyState">데이터를 불러오지 못했습니다.</div>}
+      ) : loading ? <div className="emptyState" role="status">불러오는 중</div> : <div className="emptyState">데이터를 불러오지 못했습니다.</div>}
       {view === "cards" && selectedItem ? <IndexDetailCard key={selectedItem.symbol} id={detailId}
         item={selectedItem} onClose={() => setSelectedSymbol(null)} /> : null}
     </section>
   );
 }
 
-function IndicesPanel({ indicesData }) {
-  const [view, setView] = useState(() => {
-    try { return localStorage.getItem("market-indices-view") === "charts" ? "charts" : "cards"; }
-    catch { return "cards"; }
-  });
-  useEffect(() => {
-    try { localStorage.setItem("market-indices-view", view); } catch { /* Storage may be unavailable. */ }
-  }, [view]);
+function IndicesPanel({ indicesData, loading }) {
   const items = indicesData?.items || [];
   return <>
     <MarketSnapshotSection title="주요 지수 요약" items={items.filter((item) => item.category !== "commodity")}
-      view={view} onViewChange={setView} />
-    <MarketSnapshotSection title="원자재" items={items.filter((item) => item.category === "commodity")} />
+      loading={loading} />
+    <MarketSnapshotSection title="원자재" items={items.filter((item) => item.category === "commodity")} loading={loading} />
   </>;
 }
 
@@ -1488,6 +1477,7 @@ export default function App() {
   const [briefing, setBriefing] = useState(null);
   const [articles, setArticles] = useState([]);
   const [indicesData, setIndicesData] = useState(null);
+  const [indicesLoading, setIndicesLoading] = useState(true);
   const [kospiStocks, setKospiStocks] = useState(null);
   const [selectedArticleId, setSelectedArticleId] = useState(null);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
@@ -1603,6 +1593,8 @@ export default function App() {
         if (!ignore) {
           setError(loadError.message);
         }
+      } finally {
+        if (!ignore) setIndicesLoading(false);
       }
     }
 
@@ -1898,7 +1890,7 @@ export default function App() {
         <div className="contentInner">
           {error ? <p className="screenError" role="alert">{error}</p> : null}
           {activeTab === "indices" ? (
-            <IndicesPanel meta={meta} indicesData={indicesData} error={error} />
+            <IndicesPanel indicesData={indicesData} loading={indicesLoading} />
           ) : activeTab === "stocks" ? (
             <StockLookupPanel
               kospiStocks={kospiStocks}
