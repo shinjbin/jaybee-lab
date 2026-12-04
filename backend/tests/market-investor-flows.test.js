@@ -47,6 +47,24 @@ test("empty database returns explicit empty series; invalid ranges fail before d
   assert.equal(data.markets[0].series.individual.length, 0);
   assert.equal(data.markets[0].endDate, null);
 });
+
+test("market flow ranges share concurrent reads and repeated visits reuse saved results", async () => {
+  let reads = 0;
+  const api = service(async () => { reads++; return { rows: [] }; });
+  await Promise.all(Array.from({ length: 20 }, () => api.getMarketInvestorFlows()));
+  assert.equal(reads, 2, "default range needs only the latest date and one data query");
+  await api.getMarketInvestorFlows();
+  assert.equal(reads, 2);
+  const range = { startDate: "2026-11-01", endDate: "2026-11-27" };
+  await api.getMarketInvestorFlows(range);
+  await api.getMarketInvestorFlows(range);
+  assert.equal(reads, 3, "explicit ranges have their own reusable cache");
+  for (let day = 1; day <= 31; day++) {
+    await api.getMarketInvestorFlows({ startDate: `2026-10-${String(day).padStart(2, "0")}`, endDate: range.endDate });
+  }
+  await api.getMarketInvestorFlows();
+  assert.equal(reads, 36, "old ranges must be evicted to keep cache memory bounded");
+});
 test("collector paginates both markets, upserts exact API records, and stops at history boundary", async () => {
   const writes = [];
   const requests = [];

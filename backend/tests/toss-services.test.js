@@ -145,6 +145,30 @@ test("fresh persisted snapshot does not call providers, even after a service res
   assert.equal(calls, 0);
 });
 
+test("large index histories are read once per refresh interval and collection does not reread them", async () => {
+  let now = Date.now();
+  let reads = 0;
+  const db = require("./market-snapshot-db").snapshotDb([{ symbol: "KOSPI",
+    payload: { symbol: "KOSPI", price: 2800, history: [] }, refreshed_at: new Date(now).toISOString() }]);
+  const service = loadService("marketIndexService.js", {
+    "./db": { query: async (...args) => { if (args[0].startsWith("SELECT")) reads++; return db.query(...args); } },
+    "./config": { twelveDataSeries: [], marketCacheTtlMs: 900_000 },
+    "./refreshCache": { createRefreshCache: (refresh, options) =>
+      require("../src/refreshCache").createRefreshCache(refresh, { ...options, now: () => now }) },
+    "./tossClient": {}
+  });
+  await Promise.all(Array.from({ length: 20 }, () => service.getMarketIndices()));
+  assert.equal(reads, 1);
+  now += 60_000;
+  await service.getMarketIndices();
+  assert.equal(reads, 1, "one-minute polling must reuse the cached history");
+  now += 840_000;
+  await service.getMarketIndices();
+  assert.equal(reads, 2, "expired cache must read updated persisted data");
+  await service.runMarketIndexCollectionCycle();
+  assert.equal(reads, 3, "collection must read snapshots only once");
+});
+
 test("incremental market collection updates overlap and retains older history", async () => {
   const today = new Date().toISOString().slice(0, 10);
   const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);

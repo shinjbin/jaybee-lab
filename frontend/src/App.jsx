@@ -1577,6 +1577,7 @@ export default function App() {
     let ignore = false;
 
     async function loadIndices() {
+      if (activeTab !== "indices" || document.hidden) return;
       try {
         const response = await fetch("/api/market-indices");
 
@@ -1599,13 +1600,15 @@ export default function App() {
     }
 
     loadIndices();
-    const timer = window.setInterval(loadIndices, 60000);
+    const timer = window.setInterval(loadIndices, 15 * 60000);
+    document.addEventListener("visibilitychange", loadIndices);
 
     return () => {
       ignore = true;
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", loadIndices);
     };
-  }, []);
+  }, [activeTab]);
 
   useEffect(() => {
     let ignore = false;

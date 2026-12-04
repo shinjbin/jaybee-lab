@@ -317,12 +317,14 @@ async function collectMarketIndices() {
       ON CONFLICT (symbol) DO UPDATE SET payload = EXCLUDED.payload, refreshed_at = EXCLUDED.refreshed_at
       WHERE market_index_snapshots.refreshed_at <= EXCLUDED.refreshed_at`,
     [task.key, JSON.stringify(item), refreshedAt]);
+    saved.set(task.key, { symbol: task.key, payload: item, refreshed_at: refreshedAt });
     return task.key;
   }));
   if (settled.some((result) => result.status === "rejected")) {
     console.warn("Some market index snapshots could not be refreshed; retaining saved data.");
   }
-  const response = snapshotResponse(await readSnapshots());
+  // Reuse the rows already read and successfully written; histories are large.
+  const response = snapshotResponse(saved);
   if (!response.items.length) throw new Error("No market index providers returned data.");
   return response;
 }
@@ -345,10 +347,9 @@ const getMarketIndices = createRefreshCache(async () => {
     return response;
   }
   // The initial backfill is the only request that may need to wait for providers.
-  await runMarketIndexCollectionCycle();
-  const initial = snapshotResponse(await readSnapshots());
-  if (!initial.items.length) throw new Error("Market data is temporarily unavailable.");
+  const initial = await runMarketIndexCollectionCycle();
+  if (!initial?.items.length) throw new Error("Market data is temporarily unavailable.");
   return initial;
-}, { ttlMs: 15_000, failureTtlMs: 15_000 });
+}, { ttlMs: refreshInterval, failureTtlMs: 60_000 });
 
 module.exports = { getMarketIndices, runMarketIndexCollectionCycle, mergeHistory, incrementalCount };

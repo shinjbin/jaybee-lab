@@ -2,6 +2,7 @@ const config = require("./config");
 const { query } = require("./db");
 const { parseDateInput, toSeoulDateString } = require("./dateUtils");
 const { fetchMarketInvestorTradingPage } = require("./tossClient");
+const { createRefreshCache } = require("./refreshCache");
 
 const MARKETS = ["KOSPI", "KOSDAQ"];
 const TYPES = ["individual", "foreigner", "institution", "pensionFund"];
@@ -75,6 +76,8 @@ async function collectMarketInvestorFlows({ backfill = false, endDate, onProgres
   return { source: "toss-market-investor-trading", markets: results };
 }
 
+// Bound memory even when visitors request many distinct date ranges.
+const rangeCaches = new Map();
 async function getMarketInvestorFlows({ startDate, endDate } = {}) {
   if ((startDate !== undefined || endDate !== undefined) &&
       (!parseDateInput(startDate) || !parseDateInput(endDate) || startDate > endDate ||
@@ -83,13 +86,32 @@ async function getMarketInvestorFlows({ startDate, endDate } = {}) {
     error.statusCode = 400;
     throw error;
   }
+  const key = JSON.stringify([startDate || null, endDate || null]);
+  if (!rangeCaches.has(key)) {
+    if (rangeCaches.size >= 32) rangeCaches.delete(rangeCaches.keys().next().value);
+    rangeCaches.set(key, createRefreshCache(() => readMarketInvestorFlows({ startDate, endDate }),
+      { ttlMs: 600_000, failureTtlMs: 60_000 }));
+  }
+  return rangeCaches.get(key)();
+}
+
+async function readMarketInvestorFlows({ startDate, endDate }) {
   let end = endDate;
   if (!end) {
     const { rows } = await query("SELECT MAX(trade_date)::text AS latest_date FROM market_investor_flow_daily");
     end = rows[0]?.latest_date || toSeoulDateString();
   }
   const start = startDate || shiftDate(end, -365);
-  const { rows } = await query(`SELECT market, trade_date::text, payload, source_updated_at, collected_at
+  const { rows } = await query(`SELECT market, trade_date::text,
+    jsonb_build_object(
+      'individual', payload->'individual',
+      'foreigner', payload->'foreigner',
+      'institution', jsonb_build_object(
+        'buyAmount', payload->'institution'->'buyAmount',
+        'sellAmount', payload->'institution'->'sellAmount',
+        'breakdown', jsonb_build_object('pensionFund', payload->'institution'->'breakdown'->'pensionFund')
+      )
+    ) AS payload, source_updated_at
     FROM market_investor_flow_daily WHERE trade_date BETWEEN $1::date AND $2::date
     ORDER BY market, trade_date ASC`, [start, end]);
   return { source: "toss-market-investor-trading", marketScope: "KRX", unit: "KRW",
